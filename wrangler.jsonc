@@ -1,10 +1,11 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  
-"name": "suivievaluationiadakar",
+  "name": "suivievaluationiadakar",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
+  "assets": {
+    "directory": "./public"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -12,10 +13,4 @@
       "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
     }
   ]
-}
-  ],
-  "vars": {
-    "ADMIN_EMAIL": "sdftechnologie@gmail.com"
-  },
-  "observability": { "enabled": true }
 }
