@@ -1,0 +1,47 @@
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL,
+  ief TEXT,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  iter INTEGER NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  must_change INTEGER NOT NULL DEFAULT 1,
+  fails INTEGER NOT NULL DEFAULT 0,
+  tv INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  last_login TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  t TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  msg TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS status (
+  ief TEXT NOT NULL,
+  period TEXT NOT NULL,
+  state TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT,
+  PRIMARY KEY (ief, period)
+);
+
+CREATE TABLE IF NOT EXISTS data (
+  ief TEXT NOT NULL,
+  period TEXT NOT NULL,
+  disc TEXT NOT NULL,
+  vals TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT,
+  PRIMARY KEY (ief, period, disc)
+);
