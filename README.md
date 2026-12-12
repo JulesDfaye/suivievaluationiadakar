@@ -64,13 +64,13 @@ Le compte administrateur est créé automatiquement à partir de `ADMIN_EMAIL` (
 
 ## Test local sans Cloudflare
 
-`npm test` lance 80 tests (plus `node tests/seed.test.mjs` pour la création automatique de l'administrateur) d'API contre le vrai Worker avec une base SQLite temporaire (Node 20 et Python 3 requis). Pour l'interface : `python3 tests/bridge.py &`, puis `node tests/dev_server.mjs`, puis `python3 tests/e2e.py` (Playwright).
+`npm test` lance 80 tests (plus `node tests/seed.test.mjs` pour la création automatique de l'administrateur et `node tests/ai.test.mjs` pour la synthèse par IA, avec un simulateur d'IA). Chaque fichier de test demande une base vierge : relancez `python3 tests/bridge.py` entre deux d'API contre le vrai Worker avec une base SQLite temporaire (Node 20 et Python 3 requis). Pour l'interface : `python3 tests/bridge.py &`, puis `node tests/dev_server.mjs`, puis `python3 tests/e2e.py` (Playwright).
 
 ## À savoir
 
 - **Coût CPU du hachage.** PBKDF2 à 100 000 itérations (maximum accepté par Workers) est volontairement coûteux. Si Cloudflare signale un dépassement de temps CPU à la connexion sur l'offre gratuite, passez à l'offre payante des Workers ou réduisez `PBKDF2_ITER` dans `src/worker.js` (les comptes déjà créés gardent leur propre nombre d'itérations).
 - **Visibilité des données.** Comme dans la version précédente, tout compte connecté peut consulter les résultats de tous les IEF (classement, comparaisons). Seule l'écriture est restreinte à son propre IEF. Pour cloisonner la lecture, filtrer `bootstrap()` dans `src/worker.js`.
 - **Ajouter un IEF.** Modifier la liste `IEFS` dans `src/worker.js` et dans `public/app.js`.
-- **Connexion IA.** L'adresse et le jeton du serveur d'IA (dossier `ia_backend`) sont enregistrés dans la base et visibles uniquement des administrateurs. Ajoutez l'adresse du site dans `ALLOWED_ORIGINS` de ce serveur.
+- **Synthèse par IA.** Elle est intégrée au Worker : route `POST /api/ai/synthese`, réservée aux administrateurs, via Cloudflare Workers AI (binding `AI` déjà déclaré dans `wrangler.jsonc`). Aucune adresse ni clé à saisir. Activez-la dans Administration → Connexion IA. Modèle par défaut : `@cf/meta/llama-3.1-8b-instruct`, modifiable avec la variable `AI_MODEL`. Seuls des chiffres agrégés sont envoyés. Limite : 10 générations par heure et par administrateur. Le serveur signale tout pourcentage du texte absent des données.
 - **Sauvegardes.** Planifiez des exports réguliers de la base D1 (commande d'export de Wrangler).
 - **Anciennes données.** Les données saisies avec la version à fichier unique restent dans le navigateur concerné et ne sont pas migrées automatiquement.
