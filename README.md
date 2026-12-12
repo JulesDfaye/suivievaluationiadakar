@@ -16,6 +16,7 @@ Tout le monde travaille sur les mêmes données : ce que saisit un IEF est visib
 - Saisie : un IEF n'écrit que pour son propre IEF, uniquement tant que le trimestre est en brouillon. Les valeurs sont contrôlées (champs connus, entiers de 0 à 1 000 000).
 - Soumission : le serveur refuse si évalués > inscrits, moyenne > évalués ou élèves sans classe.
 - Validation / renvoi en brouillon : réservés à l'administrateur.
+- Correction par l'IEF : le bouton « Modifier la saisie » rouvre une saisie soumise ou validée (elle repasse en brouillon et doit être soumise puis validée de nouveau). Pour une saisie validée, un motif de 5 caractères minimum est exigé ; il est inscrit au journal.
 - Journal d'activité : connexions, échecs, comptes, statuts, paramètres (jamais de mot de passe).
 - Synchronisation : l'interface se met à jour toutes les 30 s si un autre utilisateur a modifié des données.
 
@@ -74,3 +75,14 @@ Le compte administrateur est créé automatiquement à partir de `ADMIN_EMAIL` (
 - **Synthèse par IA.** Elle est intégrée au Worker : route `POST /api/ai/synthese`, réservée aux administrateurs, via Cloudflare Workers AI (binding `AI` déjà déclaré dans `wrangler.jsonc`). Aucune adresse ni clé à saisir. Activez-la dans Administration → Connexion IA. Modèle par défaut : `@cf/meta/llama-3.1-8b-instruct`, modifiable avec la variable `AI_MODEL`. Seuls des chiffres agrégés sont envoyés. Limite : 10 générations par heure et par administrateur. Le serveur signale tout pourcentage du texte absent des données.
 - **Sauvegardes.** Planifiez des exports réguliers de la base D1 (commande d'export de Wrangler).
 - **Anciennes données.** Les données saisies avec la version à fichier unique restent dans le navigateur concerné et ne sont pas migrées automatiquement.
+
+## Dépannage : « les données de l'IEF n'apparaissent pas chez l'administrateur »
+
+1. **Un seul compte par navigateur.** La session est un cookie partagé par tous les onglets d'un même navigateur. Si vous ouvrez l'IEF dans un onglet puis l'administrateur dans un autre, l'onglet IEF travaille en réalité avec la session administrateur et le serveur refuse l'enregistrement. Testez avec une fenêtre de navigation privée ou un second navigateur. La page détecte désormais ce cas et se recharge sur le bon compte.
+2. **Message sous le tableau de saisie.** « ✓ Enregistré sur le serveur » signifie que la saisie est en base. « ⚠ Non enregistré » indique la cause.
+3. **Même année et même trimestre.** Chaque utilisateur choisit sa période : l'administrateur doit sélectionner la même (barre « Année » et boutons de trimestre).
+4. **Contrôle direct dans la base :**
+   ```
+   npx wrangler d1 execute synthese-ia-dakar --remote --command "SELECT ief, period, disc, updated_at, updated_by FROM data"
+   ```
+   Des lignes présentes : les données sont enregistrées, il s'agit d'un problème d'affichage (période ou filtre). Aucune ligne : la saisie n'a pas atteint le serveur.
