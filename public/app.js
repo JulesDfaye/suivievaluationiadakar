@@ -28,7 +28,7 @@ function login(){document.querySelector("header").style.display="none";const A=d
  <ul class=lg-feat><li><b>Saisie par IEF</b><span>Dakar-Plateau, Grand Dakar, Almadies, Parcelles</span></li><li><b>Contrôles automatiques</b><span>Détection des incohérences avant soumission</span></li><li><b>Tableaux de bord</b><span>Comparaisons, radars, alertes et export PDF</span></li><li><b>3 trimestres par année</b><span>Une base distincte pour chaque trimestre</span></li></ul>
  <div class=lg-flag><i style="background:#00853f"></i><i style="background:#fdef42"></i><i style="background:#e31b23"></i></div></section>
  <section class=lg-r><div class=lg-tools><button class=hbtn onclick="helpOpen('login')" title="Aide" aria-label="Aide">?</button><button class=thm onclick="toggleTheme()"></button></div><div class=lg-card><h2>Connexion</h2><p style="color:#667;margin:0 0 18px">Accédez à votre espace de saisie et de synthèse.</p>
- <label>Identifiant</label><input id=u autocomplete=username placeholder="ex. ief1" onkeydown="if(event.key=='Enter')p.focus()">
+ <label>Identifiant</label><input id=u autocomplete=username placeholder="identifiant ou e-mail" onkeydown="if(event.key=='Enter')p.focus()">
  <label>Mot de passe</label><div style="position:relative"><input id=p type=password autocomplete=current-password placeholder="••••••••" onkeydown="if(event.key=='Enter')doLogin()"><span class=eye onclick="p.type=p.type=='password'?'text':'password'">Afficher</span></div>
  <button class=lg-btn onclick="doLogin()">Se connecter</button><p class=err id=e style="min-height:18px;margin:10px 0 0"></p>
  <div class=lg-foot>© 2026 Inspection d'Académie de Dakar · Version 1.0<br>Connexion sécurisée · données hébergées sur Cloudflare.</div></div></section></div>`);applyTheme(document.documentElement.dataset.theme)}
@@ -428,7 +428,7 @@ function saveCfg(){const c={min:+cmin.value,digit:cdig.checked,maxFails:+cfl.val
 async function saveAcc(){const err=t=>{fe.textContent=t};
  try{
   if(CF.mode=="pwd"){const x=DB.users.find(a=>a.u==CF.u),pw=fp.value,e_=pwdErr(pw,x.u);if(e_)return err(e_);await API.call("POST","/users/"+uq(x.u)+"/password",{password:pw,must:fmust.checked});await reloadUsers();NOTE=`Mot de passe de <b>${x.u}</b> réinitialisé. Communiquez-le à l'intéressé : <b>${esc(pw)}</b> (affiché une seule fois).`;CF=null;return comptes()}
-  if(CF.mode=="new"){const nm=fu.value.trim();if(!/^[A-Za-z0-9._-]{3,30}$/.test(nm))return err("Identifiant : 3 à 30 caractères (lettres, chiffres, . _ -).");if(DB.users.some(a=>a.u.toLowerCase()==nm.toLowerCase()))return err("Cet identifiant existe déjà.");const pw=fp.value,e_=pwdErr(pw,nm);if(e_)return err(e_);
+  if(CF.mode=="new"){const nm=fu.value.trim();if(!/^[A-Za-z0-9._@+-]{3,60}$/.test(nm))return err("Identifiant : 3 à 60 caractères (lettres, chiffres, . _ - @ +).");if(DB.users.some(a=>a.u.toLowerCase()==nm.toLowerCase()))return err("Cet identifiant existe déjà.");const pw=fp.value,e_=pwdErr(pw,nm);if(e_)return err(e_);
    const role=fr.value;await API.call("POST","/users",{username:nm,password:pw,role,ief:role=="admin"?null:fi.value,must:fmust.checked});await reloadUsers();NOTE=`Compte <b>${esc(nm)}</b> créé. Mot de passe initial : <b>${esc(pw)}</b> (affiché une seule fois).`;CF=null;return comptes()}
   const x=DB.users.find(a=>a.u==CF.u),role=fr.value;if(x.role=="admin"&&role!="admin"&&x.active&&admActifs()<2)return err("Impossible : il doit rester au moins un administrateur actif.");
   if(x.u==me.u&&role!=x.role)return err("Vous ne pouvez pas modifier votre propre rôle.");

@@ -37,21 +37,18 @@ Prérequis : un compte Cloudflare (gratuit) et Node.js 20 ou plus récent.
    ```
    npx wrangler d1 migrations apply synthese-ia-dakar --remote
    ```
-4. **Définir les deux secrets** (chaînes aléatoires, p. ex. `openssl rand -base64 48`)
+4. **Définir les secrets** (le mot de passe administrateur n'est jamais écrit dans le code)
    ```
-   npx wrangler secret put SESSION_SECRET
-   npx wrangler secret put SETUP_TOKEN
+   npx wrangler secret put SESSION_SECRET   # chaîne aléatoire, p. ex. openssl rand -base64 48
+   npx wrangler secret put ADMIN_PASSWORD   # mot de passe du compte administrateur
    ```
+   L'e-mail de l'administrateur est déjà renseigné dans `wrangler.jsonc` (`ADMIN_EMAIL` : sdftechnologie@gmail.com).
 5. **Publier**
    ```
    npx wrangler deploy
    ```
    Wrangler affiche l'adresse du site (`https://synthese-ia-dakar.<votre-compte>.workers.dev`).
-6. **Créer les comptes initiaux** (une seule fois)
-   ```
-   curl -X POST https://VOTRE-ADRESSE/api/setup -H "Content-Type: application/json" -H "X-Requested-With: synthese" -d '{"token":"VOTRE_SETUP_TOKEN"}'
-   ```
-   La réponse contient les mots de passe temporaires de `admin` et `ief1` à `ief4` : notez-les, ils ne sont plus affichés ensuite. Chacun doit en choisir un nouveau à sa première connexion. Une fois fait, supprimez le secret : `npx wrangler secret delete SETUP_TOKEN`.
+6. **Se connecter** : le compte administrateur est créé automatiquement par le serveur à la première visite, avec l'e-mail et le mot de passe définis ci-dessus (uniquement si aucun compte n'existe encore). Créez ensuite les comptes des IEF dans « Gestion des comptes ».
 7. **Domaine personnalisé** (facultatif) : tableau de bord Cloudflare → Workers & Pages → votre Worker → Settings → Domains & Routes.
 
 Mise à jour du site : modifiez les fichiers, puis `npx wrangler deploy`. Les données ne sont pas touchées. Pour changer la base, ajoutez un fichier `migrations/0002_….sql` et relancez l'étape 3.
@@ -63,11 +60,11 @@ cp .dev.vars.example .dev.vars
 npx wrangler d1 migrations apply synthese-ia-dakar --local
 npx wrangler dev
 ```
-Créez les comptes avec la même commande `curl` sur `http://localhost:8787`.
+Le compte administrateur est créé automatiquement à partir de `ADMIN_EMAIL` (dans `wrangler.jsonc`) et de `ADMIN_PASSWORD` (dans `.dev.vars`).
 
 ## Test local sans Cloudflare
 
-`npm test` lance 80 tests d'API contre le vrai Worker avec une base SQLite temporaire (Node 20 et Python 3 requis). Pour l'interface : `python3 tests/bridge.py &`, puis `node tests/dev_server.mjs`, puis `python3 tests/e2e.py` (Playwright).
+`npm test` lance 80 tests (plus `node tests/seed.test.mjs` pour la création automatique de l'administrateur) d'API contre le vrai Worker avec une base SQLite temporaire (Node 20 et Python 3 requis). Pour l'interface : `python3 tests/bridge.py &`, puis `node tests/dev_server.mjs`, puis `python3 tests/e2e.py` (Playwright).
 
 ## À savoir
 

@@ -8,7 +8,7 @@ const DISC = ["Langue et communication", "Mathématiques", "IST"];
 const IEFS = ["Dakar-Plateau", "Grand Dakar", "Almadies", "Parcelles"];
 const KEY_RE = /^(CI|CP|CE1|CE2|CM1|CM2)\|(Public|Non public)\|(cl|ins_f|ins_g|ev_f|ev_g|moy_f|moy_g)$/;
 const PERIOD_RE = /^(\d{4})-(\d{4}) T[123]$/;
-const USER_RE = /^[A-Za-z0-9._-]{3,30}$/;
+const USER_RE = /^[A-Za-z0-9._@+-]{3,60}$/;
 const DEFAULT_CFG = { min: 8, digit: true, maxFails: 5 };
 const DEFAULT_AI = { enabled: false, url: "", token: "", timeout: 60 };
 const SESSION_SECONDS = 8 * 3600;
@@ -309,7 +309,7 @@ async function usersCreate(env, me, req) {
   requireAdmin(me);
   const b = await body(req), cfg = await getCfg(env);
   const username = String(b.username || "").trim();
-  need(USER_RE.test(username), 400, "Identifiant : 3 à 30 caractères (lettres, chiffres, . _ -).");
+  need(USER_RE.test(username), 400, "Identifiant : 3 à 60 caractères (lettres, chiffres, . _ - @ +).");
   need(b.role === "admin" || b.role === "ief", 400, "Rôle invalide.");
   need(b.role === "admin" || IEFS.includes(b.ief), 400, "IEF invalide.");
   const pe = passwordError(b.password, username, cfg);
@@ -406,6 +406,27 @@ async function setup(env, req) {
   return json({ created, note: "Notez ces mots de passe : ils ne seront plus affichés. Changement obligatoire à la première connexion." }, 201);
 }
 
+
+// Création automatique du premier administrateur à partir des variables ADMIN_EMAIL (public)
+// et ADMIN_PASSWORD (secret). Ne s'exécute que si la table des comptes est vide.
+let adminChecked = false;
+async function ensureAdmin(env) {
+  if (adminChecked) return;
+  if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) { adminChecked = true; return; }
+  const email = String(env.ADMIN_EMAIL).trim();
+  if (!USER_RE.test(email)) { console.error("ADMIN_EMAIL invalide"); adminChecked = true; return; }
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first();
+  if (n.n === 0) {
+    const c = await newCredentials(String(env.ADMIN_PASSWORD));
+    try {
+      await env.DB.prepare("INSERT INTO users (username, role, ief, salt, hash, iter, active, must_change, fails, tv, created_at) VALUES (?, 'admin', NULL, ?, ?, ?, 1, ?, 0, 0, ?)")
+        .bind(email, c.salt, c.hash, c.iter, env.ADMIN_MUST_CHANGE === "1" ? 1 : 0, nowIso()).run();
+      await audit(env, "système", "Administrateur créé automatiquement : " + email);
+    } catch (e) { /* créé en parallèle par une autre instance */ }
+  }
+  adminChecked = true;
+}
+
 // ---------- routeur ----------
 async function route(req, env, url) {
   const path = url.pathname, m = req.method;
@@ -457,6 +478,7 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       need(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32, 500, "Configuration serveur incomplète (SESSION_SECRET).");
+      await ensureAdmin(env);
       return await route(req, env, url);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...(e.extra || {}) }, e.status);
