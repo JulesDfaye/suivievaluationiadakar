@@ -95,7 +95,7 @@ function follow(){let h=`<div class=card><h3>Suivi de collecte – ${period}</h3
  const y=period.split(" ")[0];h+=`</table></div><div class=card><h3>Vue annuelle – ${y}</h3><table><tr><th>IEF</th>${TRIM.map(t=>`<th>${TLAB[t]}</th>`).join("")}</tr>`+IEFS.map(i=>`<tr><td>${ibadge(i)}</td>${TRIM.map(t=>{const s=st(i,y+" "+t),c=s=="validé"?"var(--ok-bg)":s=="soumis"?"var(--warn2-bg)":"var(--neutral-bg)";return `<td style="background:${c}">${s}${hasData(y+" "+t)?"":""}</td>`}).join("")}</tr>`).join("")+"</table></div>";
  document.getElementById("sub").innerHTML=h}
 function entry(){const i=me.ief,locked=st(i,period)!="brouillon";
- let h=`<div class=card><h3>Saisie – ${ibadge(i)} – ${period} <span class=tag>${st(i,period)}</span></h3><div class=row-f>`+
+ let h=`<div class=card><h3>Saisie – ${ibadge(i)} – ${period} <span class=tag>${st(i,period)}</span></h3>${locked?`<div class="noprint" style="background:var(--warn-bg);padding:10px 12px;border-radius:8px;margin:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span>Cette saisie est <b>${st(i,period)}</b> : les champs sont verrouillés. Une erreur à corriger ?</span><button onclick="reopenEntry()">Modifier la saisie</button></div>`:""}<div class=row-f>`+
  DISC.map((d,k)=>`<button style="background:${DCOL[k]};color:${k==2?"#222":"#fff"};opacity:${k==disc?1:.45};${k==disc?"outline:3px solid #222":""}" onclick="disc=${k};entry()">${DSH[k]} – ${d}</button>`).join("")+`</div><br><table><tr><th style="background:${DCOL[disc]};color:#fff">Niveau</th><th style="background:${DCOL[disc]};color:#fff">Statut</th>`+FIELDS.map(f=>`<th style="background:${DCOL[disc]};color:${disc==2?"#222":"#fff"}">${LAB[f]}</th>`).join("")+`</tr>`;
  NIV.forEach(n=>STAT.forEach(s=>{h+=`<tr style="background:${DLIGHT[disc]}"><td>${n}</td><td>${s}</td>`+FIELDS.map(f=>`<td><input type=number min=0 ${locked?"disabled":""} value="${getU(UN(),period,disc,n,s,f)||""}" oninput="setV('${n}','${s}','${f}',this.value)"></td>`).join("")+"</tr>"}));
  h+=`</table><p id=msg></p><p id=savst class=noprint style="min-height:18px;font-size:12px;margin:0 0 8px"></p><button onclick="check(true)">Contrôler</button><button ${locked?"disabled":""} onclick="submitIef()">Soumettre à l'IA</button><button class=s ${locked?"disabled":""} onclick="copyPrev()">Reprendre classes et inscrits du trimestre précédent</button></div>`;
@@ -379,15 +379,16 @@ async function flushPut(){clearTimeout(putT);putT=null;if(putBusy)try{await putB
  const ks=[...dirty];if(!ks.length)return;
  putBusy=(async()=>{for(const k of ks){const [ief,per,d]=k.split("|");dirty.delete(k);
   try{await API.call("PUT","/data",{ief,period:per,disc:+d,values:DB.data[k]||{}});setSav("✓ Enregistré sur le serveur","ok")}
-  catch(e){if(e.status==409){toast(e.message,"err");await boot();if(ACT=="entry")entry()}else{dirty.add(k);setSav("⚠ Non enregistré : "+e.message,"err")}throw e}}})();
+  catch(e){if(e.status==409){toast(e.message,"err");await boot();if(ACT=="entry")entry()}else{dirty.add(k);setSav("⚠ Non enregistré : "+e.message,"err");if(e.status==403)checkSession()}throw e}}})();
  try{await putBusy}finally{putBusy=null}}
 function beaconFlush(){if(!me||!dirty.size)return;for(const k of dirty){const [ief,per,d]=k.split("|");try{fetch("/api/data",{method:"PUT",keepalive:true,credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"synthese"},body:JSON.stringify({ief,period:per,disc:+d,values:DB.data[k]||{}})})}catch(e){}}}
 addEventListener("pagehide",beaconFlush);
 let syncT=null,lastRev=null;
 function startSync(){stopSync();API.call("GET","/rev").then(r=>lastRev=r.rev).catch(()=>{});syncT=setInterval(()=>syncTick(),30000)}
 function stopSync(){clearInterval(syncT);syncT=null;lastRev=null}
-async function syncTick(){if(!me||document.hidden||dirty.size||putBusy)return;
- try{const r=await API.call("GET","/rev");if(r.rev==lastRev)return;lastRev=r.rev;const b=await API.call("GET","/bootstrap");applyBoot(b);
+async function checkSession(){if(!me)return null;try{const r=await API.call("GET","/rev");if(r.u&&r.u!=me.u){toast("Ce navigateur est maintenant connecté avec le compte « "+r.u+" » : la page va se recharger.","err");setTimeout(()=>location.reload(),1800);return null}return r}catch(e){return null}}
+async function syncTick(){if(!me||document.hidden)return;const r=await checkSession();if(!r||dirty.size||putBusy)return;
+ try{if(r.rev==lastRev)return;lastRev=r.rev;const b=await API.call("GET","/bootstrap");applyBoot(b);
   const a=document.activeElement,typing=a&&a.closest&&a.closest("#sub")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName);
   if(typing||document.querySelector("#mdl.mdl")||["comptes","iaCfg","monmdp","colors"].includes(ACT))return;home()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushPut().catch(()=>{});else syncTick()});
@@ -406,6 +407,10 @@ async function logout(){try{await flushPut()}catch(e){}try{await API.call("POST"
  stopSync();me=null;DB.data={};DB.status={};DB.users=[];DB.log=[];ACT=null;document.querySelector("header").style.background="#0b5d3b";who.innerHTML="";login()}
 
 function setV(n,s,f,v){const k=key(UN(),period,disc);DB.data[k]=DB.data[k]||{};DB.data[k][n+"|"+s+"|"+f]=Math.max(0,Math.floor(+v||0));saveLazy();markDirty(k);check(false)}
+function reopenEntry(){const s=st(me.ief,period);
+ const run=async motif=>{try{const r=await API.call("POST","/status",{ief:me.ief,period,action:"reopen",motif});DB.status[me.ief+"|"+period]=r.state;save();toast("Saisie rouverte : corrigez-la puis soumettez-la de nouveau.");home()}catch(er){toast(er.message,"err")}};
+ if(s=="validé")askInput("Motif de la correction (saisie déjà validée)","ex. erreur de saisie en CM1 – LC",m=>{if(!m||m.length<5){toast("Indiquez le motif de la correction (5 caractères minimum).","err");return false}run(m)});
+ else askConfirm("Modifier la saisie soumise ?","Elle repasse en brouillon : vous devrez la soumettre de nouveau.",()=>run(""))}
 async function submitIef(){if(check(true).length){toast("Corrigez les anomalies avant de soumettre.","err");return}
  try{await flushPut();const r=await API.call("POST","/status",{ief:me.ief,period,action:"submit"});DB.status[me.ief+"|"+period]=r.state;save();toast("Saisie soumise à l'Inspection d'Académie.");home()}
  catch(er){toast(er.message+(er.data&&er.data.errors?" : "+er.data.errors[0]:""),"err")}}

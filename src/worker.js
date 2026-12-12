@@ -258,6 +258,13 @@ async function postStatus(env, me, req) {
     need(cur === "soumis", 409, "Seule une saisie soumise peut être validée.");
     await setState(env, b.ief, b.period, "validé", me.username);
     await audit(env, me.username, `Saisie validée : ${b.ief} ${b.period}`);
+  } else if (b.action === "reopen") {
+    need(me.role === "ief" && me.ief === b.ief, 403, "Seul l'IEF concerné peut rouvrir sa saisie.");
+    need(cur === "soumis" || cur === "validé", 409, "Cette saisie est déjà modifiable.");
+    const motif = String(b.motif || "").trim().slice(0, 200);
+    need(cur !== "validé" || motif.length >= 5, 400, "Indiquez le motif de la correction (5 caractères minimum).");
+    await setState(env, b.ief, b.period, "brouillon", me.username);
+    await audit(env, me.username, `Saisie rouverte (était ${cur}) : ${b.ief} ${b.period}${motif ? " – motif : " + motif : ""}`);
   } else if (b.action === "reject") {
     requireAdmin(me);
     need(cur === "soumis" || cur === "validé", 409, "Cette saisie est déjà en brouillon.");
@@ -518,7 +525,7 @@ async function route(req, env, url) {
   need(!me.must_change, 403, "Vous devez d'abord définir un nouveau mot de passe.");
   if (path === "/api/password" && m === "POST") return changePassword(env, me, req, false);
   if (path === "/api/bootstrap" && m === "GET") return json(await bootstrap(env, me));
-  if (path === "/api/rev" && m === "GET") return json({ rev: await revision(env) });
+  if (path === "/api/rev" && m === "GET") return json({ rev: await revision(env), u: me.username });
   if (path === "/api/data" && m === "PUT") return putData(env, me, req);
   if (path === "/api/status" && m === "POST") return postStatus(env, me, req);
   if (path === "/api/years" && m === "POST") return postYear(env, me, req);
