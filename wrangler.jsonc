@@ -1,20 +1,18 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "synthese-ia-dakar",
-  "main": "src/worker.js",
+  
+"name": "suivievaluationiadakar",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
+  "assets": { "directory": "./public" },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "synthese-ia-dakar",
-      "database_id": "REMPLACER-PAR-L-ID-RENVOYE-PAR-d1-create",
-      "migrations_dir": "migrations"
+      "database_name": "synthese-ia-dakar-db",
+      "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
     }
+  ]
+}
   ],
   "vars": {
     "ADMIN_EMAIL": "sdftechnologie@gmail.com"
