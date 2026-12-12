@@ -8,7 +8,6 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
- {
   "name": "suivievaluationiadakar",
   "d1_databases": [
     {
