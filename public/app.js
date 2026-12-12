@@ -82,13 +82,14 @@ const ICON={iaCfg:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1
 const NAV=[["Collecte",[["entry","Saisie des données","ief"],["follow","Suivi de collecte"],["analyse","Analyse des résultats"]]],["Analyse",[["dash","Tableau de bord"],["summ","Résumé global"],["dtab","Tableau des données"],["prog","Progression"],["comp","Comparer des IEF","admin"]]],["Administration",[["colors","Couleurs des IEF","admin"],["iaCfg","Connexion IA","admin"],["comptes","Gestion des comptes","admin"],["monmdp","Mon mot de passe"],["exportCSV","Export CSV"]]]];
 let ACT=null;
 const okNav=k=>NAV.some(s=>s[1].some(it=>it[0]==k&&(!it[2]||(it[2]=="admin")==(me.role=="admin"))));
-function go(k){if(k=="exportCSV"){exportCSV();return}ACT=k;document.querySelectorAll(".nv").forEach(b=>{b.classList.toggle("on",b.dataset.k==k);b.setAttribute("aria-current",b.dataset.k==k?"page":"false")});const lab=(NAV.flatMap(s=>s[1]).find(it=>it[0]==k)||[])[1];document.title=(lab?lab+" – ":"")+"Synthèse des évaluations · IA Dakar";const run=()=>{window[k]();countUp()};if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches){try{const vt=document.startViewTransition(run);vt.ready.catch(()=>{});vt.finished.catch(()=>{});vt.updateCallbackDone.catch(()=>{});return}catch(e){}}run()}
+function go(k){if(!me||k=="exportCSV")return go_(k);syncNow().finally(()=>{if(me)go_(k)})}
+function go_(k){if(k=="exportCSV"){exportCSV();return}ACT=k;document.querySelectorAll(".nv").forEach(b=>{b.classList.toggle("on",b.dataset.k==k);b.setAttribute("aria-current",b.dataset.k==k?"page":"false")});const lab=(NAV.flatMap(s=>s[1]).find(it=>it[0]==k)||[])[1];document.title=(lab?lab+" – ":"")+"Synthèse des évaluations · IA Dakar";const run=()=>{window[k]();countUp()};if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches){try{const vt=document.startViewTransition(run);vt.ready.catch(()=>{});vt.finished.catch(()=>{});vt.updateCallbackDone.catch(()=>{});return}catch(e){}}run()}
 function home(){const adm=me.role=="admin",[y,t]=period.split(" ");
  const nav=NAV.map(([sec,items])=>{const its=items.filter(it=>!it[2]||(it[2]=="admin")==adm);return its.length?`<div class=nv-sec>${sec}</div>`+its.map(([k,l])=>`<button class="nv ${k==ACT?"on":""}" data-k="${k}" onclick="go('${k}')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg><span>${l}</span></button>`).join(""):""}).join("");
  $(`<div class=shell><aside class=side role="navigation" aria-label="Menu principal">${nav}<div class=side-foot>${adm?"Compte administrateur":"Compte IEF"}<br><b>${me.u}</b></div></aside><div class=content>
  <div class="ctx noprint"><div><div class=ctx-t>${adm?"Inspection d'Académie – vue d'ensemble":"IEF "+ibadge(me.ief)}</div><div class=ctx-s>${TLAB[t]||t} · Année scolaire ${y}${adm?"":" · statut : <b>"+st(me.ief,period)+"</b>"}</div></div>
  <div class=ctx-r><span class=ctx-l>Année</span><select onchange="setPer(this.value,period.split(' ')[1])">${years().map(yy=>`<option ${yy==y?"selected":""}>${yy}</option>`).join("")}</select><button class="s sm" onclick="addYear()" title="Ajouter une année scolaire">+</button>
- <button class="s sm" onclick="helpOpen()" title="Aide sur cet écran (touche ?)">Aide ?</button><div class=seg>${TRIM.map(tt=>`<button class="${tt==t?"on":""}" onclick="setPer(period.split(' ')[0],'${tt}')">${TLAB[tt]}</button>`).join("")}</div></div></div><div id=sub></div><footer class=app-foot>© 2026 Inspection d'Académie de Dakar · Ministère de l'Éducation nationale · Plateforme de synthèse des évaluations (prototype)</footer></div></div>`);
+ <button class="s sm" onclick="refreshNow()" title="Actualiser les données maintenant">↻ Actualiser</button><span id=syncst class=noprint style="font-size:12px;margin:0 6px"></span><button class="s sm" onclick="helpOpen()" title="Aide sur cet écran (touche ?)">Aide ?</button><div class=seg>${TRIM.map(tt=>`<button class="${tt==t?"on":""}" onclick="setPer(period.split(' ')[0],'${tt}')">${TLAB[tt]}</button>`).join("")}</div></div></div><div id=sub></div><footer class=app-foot>© 2026 Inspection d'Académie de Dakar · Ministère de l'Éducation nationale · Plateforme de synthèse des évaluations (prototype)</footer></div></div>`);
  go(ACT&&okNav(ACT)?ACT:(adm?"follow":"entry"))}
 function follow(){let h=`<div class=card><h3>Suivi de collecte – ${period}</h3><table><tr><th>IEF</th><th>Statut</th><th>Action</th></tr>`;
  IEFS.forEach(i=>{const s=st(i,period);h+=`<tr style="border-left:6px solid ${ICOL[i]}"><td>${ibadge(i)}</td><td><span class=tag>${s}</span></td><td>${me.role=="admin"&&s=="soumis"?`<button onclick="setSt('${i}','validé')">Valider</button><button class=s onclick="setSt('${i}','brouillon')">Renvoyer</button>`:""}</td></tr>`});
@@ -167,10 +168,14 @@ function prog(){const P=periods().filter(x=>hasData(x)||x==period),adm=me.role==
  (adm?`IEF : <select onchange="pIef=this.value;prog()"><option value=ALL>Consolidé</option>${IEFS.map(i=>`<option ${pIef==i?"selected":""}>${i}</option>`).join("")}</select>`:"")+
  ` Niveau : <select onchange="pNiv=this.value;prog()"><option value=ALL>Tous</option>${NIV.map(n=>`<option ${pNiv==n?"selected":""}>${n}</option>`).join("")}</select>
  Discipline (graphique IEF) : <select onchange="pDisc=+this.value;prog()">${DISC.map((D,d)=>`<option value=${d} ${pDisc==d?"selected":""}>${DSH[d]}</option>`).join("")}</select></div>
- ${P.length<2?"<p class=err>Une seule période disponible : saisissez une autre période (ex. 2026-T2) pour voir l'évolution.</p>":""}</div>`;
+ ${P.length<2?"<p class=ok>Une seule période contient des données : le tableau ci-dessous donne la situation actuelle. La courbe d'évolution apparaît dès qu'une deuxième période (par exemple le Trimestre 2) est saisie.</p>":""}</div>`;
  h+=lineChart("Évolution par discipline",DISC.map((D,d)=>({n:DSH[d],c:DCOL[d],v:P.map(p=>rate(L0,d,pNiv,p))})),P);
  if(adm)h+=lineChart("Évolution par IEF – "+DSH[pDisc],IEFS.map(i=>({n:i,c:ICOL[i],v:P.map(p=>rate([i],pDisc,pNiv,p))})),P);
+ h+=progTable("Résultats par discipline"+(pNiv=="ALL"?"":" – "+pNiv),DISC.map((D,d)=>({n:DSH[d],c:DCOL[d],v:P.map(p=>rate(L0,d,pNiv,p))})),P);
+ if(adm)h+=progTable("Résultats par IEF – "+DSH[pDisc]+(pNiv=="ALL"?"":" – "+pNiv),IEFS.map(i=>({n:i,c:ICOL[i],v:P.map(p=>rate([i],pDisc,pNiv,p))})),P);
  document.getElementById("sub").innerHTML=h}
+function progTable(title,series,P){let h=`<div class=card style="overflow-x:auto"><b>${title}</b><table style="margin-top:6px"><tr><th></th>${P.map(p=>`<th>${p}</th>`).join("")}<th>Variation</th></tr>`;
+ series.forEach(se=>{const vs=se.v.filter(v=>v!==null),dv=vs.length>1?vs[vs.length-1]-vs[vs.length-2]:null;h+=`<tr><td style="text-align:left"><span class=tag style="background:${se.c};color:${ink(se.c)}">${se.n}</span></td>${se.v.map(v=>`<td>${v===null?"n/d":v.toFixed(1)+" %"}</td>`).join("")}<td>${dv===null?"–":(dv>0?"+":"")+dv.toFixed(1)+" pt"}</td></tr>`});return h+"</table></div>"}
 function tot(L,d,nv,s,p){const o={ins_f:0,ins_g:0,ev_f:0,ev_g:0,moy_f:0,moy_g:0,cl:0};L.forEach(i=>(d==null?[0,1,2]:[d]).forEach(dd=>(nv=="ALL"?NIV:[nv]).forEach(n=>(s=="ALL"?STAT:[s]).forEach(x=>Object.keys(o).forEach(f=>o[f]+=get(i,p,dd,n,x,f))))));return o}
 const P1=(a,b)=>b>0?(100*a/b).toFixed(1)+" %":"n/d";
 let SK="rate",SD=-1,THR=50;
@@ -370,7 +375,7 @@ const API={async call(method,path,body){let r;try{r=await fetch("/api"+path,{met
  if(r.status==401&&me&&path!="/login"){sessionLost();throw new Error(j.error||"Session expirée")}
  if(!r.ok){const e=new Error(j.error||("Erreur "+r.status));e.status=r.status;e.data=j;throw e}return j}};
 function sessionLost(){if(!me)return;me=null;stopSync();dirty.clear();who.innerHTML="";toast("Session expirée : reconnectez-vous.","err");login()}
-function applyBoot(b){me={u:b.me.u,role:b.me.role,ief:b.me.ief,must:b.me.must};DB.data=b.data;DB.status=b.status;DB.years=b.years;DB.cfg=b.cfg;DB.colors=b.colors;DB.notes=b.notes;DB.saved=b.saved;DB.ai=b.ai;DB.users=b.users;DB.log=b.log;Object.assign(ICOL,DEFCOL,b.colors);save()}
+function applyBoot(b){lastSyncAt=Date.now();me={u:b.me.u,role:b.me.role,ief:b.me.ief,must:b.me.must};DB.data=b.data;DB.status=b.status;DB.years=b.years;DB.cfg=b.cfg;DB.colors=b.colors;DB.notes=b.notes;DB.saved=b.saved;DB.ai=b.ai;DB.users=b.users;DB.log=b.log;Object.assign(ICOL,DEFCOL,b.colors);save()}
 async function boot(){applyBoot(await API.call("GET","/bootstrap"));startSync()}
 const dirty=new Set();let putT=null,putBusy=null;
 function setSav(t,c){const s=document.getElementById("savst");if(s){s.textContent=t;s.className="noprint "+(c||"")}}
@@ -383,14 +388,22 @@ async function flushPut(){clearTimeout(putT);putT=null;if(putBusy)try{await putB
  try{await putBusy}finally{putBusy=null}}
 function beaconFlush(){if(!me||!dirty.size)return;for(const k of dirty){const [ief,per,d]=k.split("|");try{fetch("/api/data",{method:"PUT",keepalive:true,credentials:"same-origin",headers:{"Content-Type":"application/json","X-Requested-With":"synthese"},body:JSON.stringify({ief,period:per,disc:+d,values:DB.data[k]||{}})})}catch(e){}}}
 addEventListener("pagehide",beaconFlush);
-let syncT=null,lastRev=null;
-function startSync(){stopSync();API.call("GET","/rev").then(r=>lastRev=r.rev).catch(()=>{});syncT=setInterval(()=>syncTick(),30000)}
-function stopSync(){clearInterval(syncT);syncT=null;lastRev=null}
+let syncT=null,lastRev=null,lastAct=Date.now(),syncBusy=false,lastSyncAt=0;
+["pointerdown","keydown","touchstart","scroll"].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
+const syncDelay=()=>document.hidden?30000:(Date.now()-lastAct<180000?5000:30000);
+function markSync(okk=true){if(okk)lastSyncAt=Date.now();const el=document.getElementById("syncst");if(el){el.textContent=okk?"● Synchronisé "+new Date().toLocaleTimeString("fr-FR"):"○ Connexion perdue – nouvelle tentative…";el.className="noprint "+(okk?"ok":"err")}}
+function startSync(){stopSync();API.call("GET","/rev").then(r=>{lastRev=r.rev;markSync()}).catch(()=>{});syncLoop()}
+function syncLoop(){syncT=setTimeout(async()=>{await syncTick();if(syncT!==null)syncLoop()},syncDelay())}
+function stopSync(){clearTimeout(syncT);syncT=null;lastRev=null}
 async function checkSession(){if(!me)return null;try{const r=await API.call("GET","/rev");if(r.u&&r.u!=me.u){toast("Ce navigateur est maintenant connecté avec le compte « "+r.u+" » : la page va se recharger.","err");setTimeout(()=>location.reload(),1800);return null}return r}catch(e){return null}}
-async function syncTick(){if(!me||document.hidden)return;const r=await checkSession();if(!r||dirty.size||putBusy)return;
- try{if(r.rev==lastRev)return;lastRev=r.rev;const b=await API.call("GET","/bootstrap");applyBoot(b);
+async function syncTick(force,noRender){if(!me||syncBusy)return;syncBusy=true;
+ try{const r=await checkSession();if(!r){if(me)markSync(false);return}markSync();if(dirty.size||putBusy)return;if(r.rev==lastRev&&!force)return;
+  const changed=r.rev!=lastRev;lastRev=r.rev;if(!changed&&!force)return;const b=await API.call("GET","/bootstrap");applyBoot(b);markSync();if(noRender)return;
   const a=document.activeElement,typing=a&&a.closest&&a.closest("#sub")&&/INPUT|TEXTAREA|SELECT/.test(a.tagName);
-  if(typing||document.querySelector("#mdl.mdl")||["comptes","iaCfg","monmdp","colors"].includes(ACT))return;home()}catch(e){}}
+  if(typing||document.querySelector("#mdl.mdl")||["comptes","iaCfg","monmdp","colors"].includes(ACT))return;home();markSync()}
+ catch(e){markSync(false)}finally{syncBusy=false}}
+async function syncNow(){try{await flushPut()}catch(e){}await syncTick(false,true)}
+async function refreshNow(){const el=document.getElementById("syncst");if(el){el.textContent="Actualisation…";el.className="noprint"}try{await flushPut()}catch(e){}lastRev=null;await syncTick(true);toast("Données actualisées.")}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushPut().catch(()=>{});else syncTick()});
 function putSetting(k,v,ok){return API.call("PUT","/settings/"+k,{value:v}).then(()=>{if(ok)ok()}).catch(e=>toast(e.message,"err"))}
 async function reloadUsers(){const r=await API.call("GET","/users");DB.users=r.users;DB.log=r.log}

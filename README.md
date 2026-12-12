@@ -18,7 +18,7 @@ Tout le monde travaille sur les mêmes données : ce que saisit un IEF est visib
 - Validation / renvoi en brouillon : réservés à l'administrateur.
 - Correction par l'IEF : le bouton « Modifier la saisie » rouvre une saisie soumise ou validée (elle repasse en brouillon et doit être soumise puis validée de nouveau). Pour une saisie validée, un motif de 5 caractères minimum est exigé ; il est inscrit au journal.
 - Journal d'activité : connexions, échecs, comptes, statuts, paramètres (jamais de mot de passe).
-- Synchronisation : l'interface se met à jour toutes les 30 s si un autre utilisateur a modifié des données.
+- Synchronisation : l'interface interroge le serveur toutes les 5 s (30 s si l'onglet est masqué ou inactif depuis 3 min), à chaque changement d'écran et au clic sur « ↻ Actualiser ». Un indicateur « ● Synchronisé hh:mm:ss » est affiché dans la barre de contexte. Chaque interrogation est une requête Worker : avec beaucoup d'utilisateurs simultanés, surveillez le quota de requêtes de votre offre Cloudflare.
 
 ## Déploiement sur Cloudflare
 

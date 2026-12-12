@@ -1,0 +1,42 @@
+
+from playwright.sync_api import sync_playwright
+import json
+R=[];U="http://localhost:8788/"
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    def mk():
+        c=b.new_context(viewport={"width":1400,"height":900});pg=c.new_page();pg.errs=[];pg.set_default_timeout(5000);pg.on("pageerror",lambda e:pg.errs.append(str(e)));return pg
+    def login(pg,u,pw): pg.fill("#u",u);pg.fill("#p",pw);pg.press("#p","Enter");pg.wait_for_selector(".nv",timeout=8000);pg.wait_for_timeout(300)
+    pa=mk();pa.goto(U);login(pa,"sdftechnologie@gmail.com","Sdf@@3004")
+    pa.evaluate("API.call('POST','/users',{username:'ief1',password:'Ief1Dakar2026',role:'ief',ief:'Dakar-Plateau',must:false})")
+    pi=mk();pi.goto(U);login(pi,"ief1","Ief1Dakar2026")
+    inp=lambda j:pi.locator("table input[type=number]").nth(j)
+    for j,v in enumerate([2,20,22,18,20,9,10]): inp(j).fill(str(v))
+    pi.wait_for_timeout(900)
+    R.append(("Y1 brouillon : pas de bandeau de réouverture",pi.locator("text=Modifier la saisie").count()==0))
+    pi.click("button:text-is(\"Soumettre à l'IA\")");pi.wait_for_timeout(800)
+    R.append(("Y2 saisie soumise : champs verrouillés + bouton « Modifier la saisie »",inp(0).is_disabled() and pi.locator("button:text-is('Modifier la saisie')").count()==1))
+    pi.click("button:text-is('Modifier la saisie')");pi.wait_for_timeout(300)
+    R.append(("Y3 confirmation demandée",pi.locator("#mdl.mdl").count()==1 and "Modifier la saisie soumise" in pi.locator("#mdl").inner_text()))
+    pi.click("#mok");pi.wait_for_timeout(800)
+    R.append(("Y4 après confirmation : brouillon, champs modifiables, bandeau disparu",(not inp(0).is_disabled()) and "brouillon" in pi.locator(".ctx-s").inner_text() and pi.locator("button:text-is('Modifier la saisie')").count()==0))
+    inp(5).fill("8");pi.wait_for_timeout(900);R.append(("Y5 correction enregistrée sur le serveur","Enregistré sur le serveur" in pi.locator("#savst").inner_text()))
+    pi.click("button:text-is(\"Soumettre à l'IA\")");pi.wait_for_timeout(800)
+    pa.reload();pa.wait_for_selector(".nv");pa.click(".nv[data-k=follow]");pa.wait_for_timeout(500);pa.click("button:text-is('Valider')");pa.wait_for_timeout(600)
+    R.append(("Y6 l'admin voit « soumis » puis valide","validé" in pa.locator("table").first.inner_text()))
+    pi.reload();pi.wait_for_selector(".nv");pi.wait_for_timeout(300)
+    R.append(("Y7 saisie validée : champs verrouillés + bouton de modification visible",inp(0).is_disabled() and pi.locator("button:text-is('Modifier la saisie')").count()==1 and "validé" in pi.locator(".ctx-s").inner_text()))
+    pi.click("button:text-is('Modifier la saisie')");pi.wait_for_timeout(300)
+    R.append(("Y8 motif demandé pour une saisie validée","Motif de la correction" in pi.locator("#mdl").inner_text()))
+    pi.fill("#minp","abc");pi.click("#mok");pi.wait_for_timeout(300)
+    R.append(("Y9 motif trop court refusé, fenêtre reste ouverte",pi.locator("#mdl.mdl").count()==1 and pi.locator(".toast.bad").count()>=1))
+    pi.fill("#minp","Erreur de saisie en CM1 – LC");pi.click("#mok");pi.wait_for_timeout(900)
+    R.append(("Y10 saisie validée rouverte : brouillon + champs modifiables",(not inp(0).is_disabled()) and "brouillon" in pi.locator(".ctx-s").inner_text()))
+    pa.evaluate("lastRev=null;syncTick()");pa.wait_for_timeout(900)
+    pa.click(".nv[data-k=follow]");pa.wait_for_timeout(400)
+    R.append(("Y11 l'admin voit le retour en brouillon",re.search(r"Dakar-Plateau\s+brouillon",pa.locator("table").first.inner_text().replace("\t"," ")) is not None if (re:=__import__("re")) else False))
+    pa.click(".nv[data-k=comptes]");pa.wait_for_timeout(500)
+    R.append(("Y12 journal admin : motif de la correction visible","Erreur de saisie en CM1 – LC" in pa.inner_text("#sub")))
+    R.append(("Y13 aucune erreur JS",not(pa.errs or pi.errs),(pa.errs+pi.errs)[:3]))
+    b.close()
+print(json.dumps([(r[0],r[1],*(r[2:3])) for r in R],ensure_ascii=False))
