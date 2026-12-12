@@ -1,27 +1,53 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "synthese-ia-dakar",
-  "main": "src/worker.js",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "suivievaluationiadakar",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": [],
+
+  // Assets statiques (binding ASSETS)
   "assets": {
-    "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "directory": "./public"
+    // "not_found_handling": "single-page-application"
   },
+
+  // workers.dev + URLs de preview (activés en production)
+  "workers_dev": true,
+  "preview_urls": true,
+
+  // Observabilité : logs activés, traces désactivées (état actuel)
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1
+    }
+  },
+
+  // Base D1 — ID corrigé
   "d1_databases": [
-  {
-    "binding": "DB",
-    "database_name": "synthese-ia-dakar-db",
-    "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
-  }
-]
+    {
+      "binding": "DB",
+      "database_name": "synthese-ia-dakar-db",
+      "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
+      // "migrations_dir": "migrations"
     }
   ],
+
+  // Workers AI
   "ai": {
     "binding": "AI"
   },
+
+  // Variables non sensibles uniquement
   "vars": {
     "ADMIN_EMAIL": "sdftechnologie@gmail.com"
-  },
-  "observability": { "enabled": true }
+  }
 }
