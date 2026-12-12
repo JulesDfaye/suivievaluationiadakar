@@ -7,11 +7,12 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
-  [[d1_databases]]
+
+[[d1_databases]]
 binding = "DB"
 database_name = "synthese-ia-dakar-db"
 database_id = "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
-    }
+
   ],
   "ai": {
     "binding": "AI"
