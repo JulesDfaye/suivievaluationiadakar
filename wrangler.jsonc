@@ -11,8 +11,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "synthese-ia-dakar",
-      "database_id": "REMPLACER-PAR-L-ID-RENVOYE-PAR-d1-create",
+      "database_name": "synthese-ia-dakar-db",
+      "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c",
       "migrations_dir": "migrations"
     }
   ],
