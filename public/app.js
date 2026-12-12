@@ -11,7 +11,7 @@ const ibadge=i=>`<span class=tag style="background:${ICOL[i]};color:#fff">${i}</
 const dbadge=d=>`<span class=tag style="background:${DCOL[d]};color:${d==2?"#222":"#fff"}">${DSH[d]}</span>`;
 const FIELDS=["cl","ins_f","ins_g","ev_f","ev_g","moy_f","moy_g"];
 const LAB={cl:"Classes",ins_f:"Inscrits F",ins_g:"Inscrits G",ev_f:"Évalués F",ev_g:"Évalués G",moy_f:"≥5/10 F",moy_g:"≥5/10 G"};
-let DB={data:{},status:{},years:["2026-2027"],notes:{},saved:[],colors:{},cfg:{min:8,digit:true,maxFails:5},log:[],users:[],subs:{},ai:{enabled:false,url:"",token:"",timeout:60}},me=null,period="2026-2027 T1",disc=0,viewIef="ALL";
+let DB={data:{},status:{},years:["2026-2027"],notes:{},saved:[],colors:{},cfg:{min:8,digit:true,maxFails:5},log:[],users:[],subs:{},ai:{enabled:false}},me=null,period="2026-2027 T1",disc=0,viewIef="ALL";
 let UC={},PC=null;const save=()=>{UC={};PC=null;GC.clear()},saveLazy=save;const DEFCOL={...ICOL};
 const key=(i,p,d)=>[i,p,d].join("|");
 let EXACT=false;
@@ -316,7 +316,7 @@ function analyse(){const adm=me.role=="admin",p=period,pp=prevPer(p);if(!adm)ANS
  const nk=p+"|"+ANS,txt=DB.notes[nk]||synthText(L,p,pp,name);
  h+=`<div class=card><h4 style="margin-top:0">Synthèse de l'Inspection d'Académie – ${ANS=="ALL"?"consolidée":ANS}</h4><small class=noprint>Texte rédigé automatiquement à partir des règles d'interprétation ci-dessus (sans modèle d'IA générative). Vous pouvez le modifier avant de l'enregistrer.</small>
  <div id=synth contenteditable=true style="white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0;line-height:1.55;background:var(--paper2)">${txt.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</div>
- <div class="row-f noprint"><button onclick="DB.notes['${nk}']=synth.innerText;putSetting('notes',DB.notes,()=>toast('Synthèse enregistrée.'))">Enregistrer</button><button class=s onclick="delete DB.notes['${nk}'];putSetting('notes',DB.notes);save();analyse()">Régénérer</button>${DB.ai.enabled&&DB.ai.url?'<button id=aibtn onclick="aiSynth()">Générer avec l\'IA</button>':""}<button class=s onclick="copySynth()">Copier</button></div><div id=aiinfo class=noprint></div></div>`;
+ <div class="row-f noprint"><button onclick="DB.notes['${nk}']=synth.innerText;putSetting('notes',DB.notes,()=>toast('Synthèse enregistrée.'))">Enregistrer</button><button class=s onclick="delete DB.notes['${nk}'];putSetting('notes',DB.notes);save();analyse()">Régénérer</button>${DB.ai.enabled?'<button id=aibtn onclick="aiSynth()">Générer avec l\'IA</button>':""}<button class=s onclick="copySynth()">Copier</button></div><div id=aiinfo class=noprint></div></div>`;
  document.getElementById("sub").innerHTML=h}
 function copySynth(){const t=synth.innerText;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Synthèse copiée.")).catch(()=>{const r=document.createRange();r.selectNodeContents(synth);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");toast("Synthèse copiée.")})}
 let CF=null,NOTE="";
@@ -342,25 +342,22 @@ function buildPayload(L,p,pp,name){const bl=(LL,d,nv,pr)=>{const s=st_(LL,d,nv,p
   ief:L.length>1?IEFS.map(i=>({ief:i,...bl([i],null,"ALL",p)})):null,
   constats_automatiques:{points_forts:I.F,points_de_vigilance:I.V,recommandations:I.R}}}
 let AIMETA=null;
-async function aiSynth(){const c=DB.ai;if(!c.enabled||!c.url){toast("La connexion IA n'est pas activée.","err");return}
+async function aiSynth(){const c=DB.ai;if(!c.enabled){toast("La génération par IA n'est pas activée.","err");return}
  const L=ANS=="ALL"?IEFS:[ANS],name=ANS=="ALL"?"Inspection d'Académie de Dakar (4 IEF)":ANS,btn=document.getElementById("aibtn"),info=document.getElementById("aiinfo");
- btn.disabled=true;const lab=btn.textContent;btn.textContent="Génération en cours…";const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),(c.timeout||60)*1000);
- try{const r=await fetch(c.url.replace(/\/+$/,"")+"/api/synthese",{method:"POST",headers:{"Content-Type":"application/json",...(c.token?{Authorization:"Bearer "+c.token}:{})},body:JSON.stringify(buildPayload(L,period,prevPer(period),name)),signal:ctl.signal});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erreur||("erreur "+r.status));
+ btn.disabled=true;const lab=btn.textContent;btn.textContent="Génération en cours…";
+ try{const j=await API.call("POST","/ai/synthese",buildPayload(L,period,prevPer(period),name));
   document.getElementById("synth").innerText=j.texte;AIMETA=j;
-  info.innerHTML=`<div style="background:var(--warn-bg);padding:10px;border-radius:8px;margin-top:6px">✨ Texte rédigé par IA (${j.modele}) – <b>à relire avant diffusion</b>.${(j.avertissements||[]).length?"<ul>"+j.avertissements.map(w=>`<li>${w}</li>`).join("")+"</ul>":" Les pourcentages cités correspondent aux données."}</div>`;toast("Synthèse générée : relisez-la avant de l'enregistrer.")}
- catch(e){toast("Échec de la génération IA : "+(e.name=="AbortError"?"délai dépassé":e.message)+". Le texte automatique est conservé.","err")}
- finally{clearTimeout(to);btn.disabled=false;btn.textContent=lab}}
-function iaCfg(){const c=DB.ai;document.getElementById("sub").innerHTML=`<div class=card style="max-width:760px"><h3>Connexion à une IA générative</h3><p>Branchez le serveur fourni (dossier <b>ia_backend</b>) pour rédiger la synthèse de l'Inspection d'Académie avec une IA. Sans cette connexion, la synthèse reste rédigée par les règles automatiques.</p>
- <label style="display:block;margin:10px 0"><input type=checkbox id=ai_en ${c.enabled?"checked":""}> Activer le bouton « Générer avec l'IA »</label>
- <p><label>Adresse du serveur<br><input id=ai_url value="${c.url}" placeholder="https://ia.exemple.sn" style="width:100%;box-sizing:border-box"></label></p>
- <p><label>Jeton d'accès (APP_TOKEN)<br><input id=ai_tok type=password value="${c.token}" placeholder="jeton défini dans le fichier .env du serveur" style="width:100%;box-sizing:border-box"></label></p>
- <p><label>Délai maximal (secondes) <input id=ai_to type=number value="${c.timeout||60}" min=10 max=180></label></p>
- <div class=row-f><button onclick="aiSave()">Enregistrer</button><button class=s onclick="aiTest()">Tester la connexion</button><button class=s onclick="aiPreview()">Voir les données envoyées</button></div><p id=ai_msg style="min-height:20px"></p><pre id=ai_pre style="display:none;max-height:260px;overflow:auto;background:var(--paper2);padding:10px;border-radius:8px;font-size:12px"></pre>
- <small>Seuls des chiffres agrégés sont transmis. La clé du service d'IA reste sur le serveur. Le jeton est conservé sur le serveur et n'est visible que des administrateurs.</small></div>`}
-function aiRead(){return {enabled:ai_en.checked,url:ai_url.value.trim(),token:ai_tok.value.trim(),timeout:+ai_to.value||60}}
-function aiSave(){DB.ai=aiRead();putSetting("ai",DB.ai,()=>toast("Paramètres enregistrés."))}
-async function aiTest(){const c=aiRead();ai_msg.className="";ai_msg.textContent="Test en cours…";try{const r=await fetch(c.url.replace(/\/+$/,"")+"/health",{headers:c.token?{Authorization:"Bearer "+c.token}:{}}),j=await r.json();if(!r.ok)throw new Error(j.erreur||r.status);ai_msg.className="ok";ai_msg.textContent="Connexion réussie"+(j.simulation?" (mode simulation)":"")+(j.ia_configuree?" – service d'IA configuré.":" – attention : service d'IA non configuré.")}catch(e){ai_msg.className="err";ai_msg.textContent="Échec : "+e.message}}
+  info.innerHTML=`<div style="background:var(--warn-bg);padding:10px;border-radius:8px;margin-top:6px">✨ Texte rédigé par IA (${esc(j.modele)}) – <b>à relire avant diffusion</b>.${(j.avertissements||[]).length?"<ul>"+j.avertissements.map(w=>`<li>${esc(w)}</li>`).join("")+"</ul>":" Les pourcentages cités correspondent aux données."}</div>`;toast("Synthèse générée : relisez-la avant de l'enregistrer.")}
+ catch(e){toast("Échec de la génération IA : "+e.message+". Le texte automatique est conservé.","err")}
+ finally{btn.disabled=false;btn.textContent=lab}}
+function iaCfg(){const c=DB.ai;document.getElementById("sub").innerHTML=`<div class=card style="max-width:760px"><h3>Synthèse rédigée par IA</h3><p>La synthèse de l'Inspection d'Académie peut être rédigée par l'IA intégrée à la plateforme (Cloudflare Workers AI). Aucune adresse ni clé à saisir : le service est relié au serveur du site. Sans cette option, la synthèse reste rédigée par les règles automatiques.</p>
+ <label style="display:block;margin:10px 0"><input type=checkbox id=ai_en ${c.enabled?"checked":""}> Activer le bouton « Générer avec l'IA » (réservé aux administrateurs)</label>
+ <p id=ai_state style="min-height:20px">${c.available?`Service d'IA disponible – modèle : <b>${esc(c.model||"")}</b>`:`<span class=err>Service d'IA non relié au serveur (binding « AI » absent de la configuration).</span>`}</p>
+ <div class=row-f><button onclick="aiSave()">Enregistrer</button><button class=s onclick="aiTest()">Vérifier le service</button><button class=s onclick="aiPreview()">Voir les données envoyées</button></div><p id=ai_msg style="min-height:20px"></p><pre id=ai_pre style="display:none;max-height:260px;overflow:auto;background:var(--paper2);padding:10px;border-radius:8px;font-size:12px"></pre>
+ <small>Seuls des chiffres agrégés (taux, effectifs) sont transmis ; aucun nom d'élève. Limite : 10 générations par heure et par administrateur. Relisez toujours le texte avant diffusion.</small></div>`}
+function aiRead(){return {enabled:ai_en.checked}}
+function aiSave(){DB.ai={...DB.ai,...aiRead()};putSetting("ai",DB.ai,()=>toast("Paramètres enregistrés."))}
+async function aiTest(){ai_msg.className="";ai_msg.textContent="Vérification en cours…";try{const j=await API.call("GET","/ai/health");ai_msg.className=j.configuree?"ok":"err";ai_msg.textContent=j.configuree?"Service d'IA opérationnel (modèle "+j.modele+").":"Le serveur n'a pas de binding « AI » : ajoutez-le à wrangler.jsonc puis redéployez."}catch(e){ai_msg.className="err";ai_msg.textContent="Échec : "+e.message}}
 function aiPreview(){const p=buildPayload(IEFS,period,prevPer(period),"Inspection d'Académie de Dakar (4 IEF)");ai_pre.style.display="block";ai_pre.textContent=JSON.stringify(p,null,2)}
 function exportCSV(){let r=[["IEF","Periode","Discipline","Niveau","Statut",...FIELDS,"etat"]];
  IEFS.filter(i=>me.role=="admin"||i==me.ief).forEach(i=>DISC.forEach((D,d)=>NIV.forEach(n=>STAT.forEach(s=>r.push([i,period,D,n,s,...FIELDS.map(f=>get(i,period,d,n,s,f)),st(i,period)])))));

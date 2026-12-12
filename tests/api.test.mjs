@@ -38,7 +38,7 @@ r=await api("PUT","/api/data",{ief:"Dakar-Plateau",period:"2026-2027 T1",disc:0,
 r=await api("PUT","/api/data",{ief:"Dakar-Plateau",period:"T1",disc:0,values:{}},I1);ok("T21 période invalide refusée (400)",r.s==400);
 r=await api("PUT","/api/data",{ief:"Dakar-Plateau",period:"2026-2027 T1",disc:7,values:{}},I1);ok("T22 discipline invalide refusée",r.s==400);
 r=await api("GET","/api/bootstrap",null,A);ok("T23 l'admin voit immédiatement la saisie de l'IEF (fin du problème localStorage)",r.j.data["Dakar-Plateau|2026-2027 T1|0"]["CI|Public|ins_f"]==20);
-r=await api("GET","/api/bootstrap",null,I2);ok("T24 bootstrap IEF : pas de users/log, ai désactivée sans jeton",r.s==200&&r.j.users.length==0&&r.j.log.length==0&&r.j.ai.enabled===false&&r.j.ai.token=="");
+r=await api("GET","/api/bootstrap",null,I2);ok("T24 bootstrap IEF : pas de users/log, IA non exposée",r.s==200&&r.j.users.length==0&&r.j.log.length==0&&r.j.ai.enabled===false&&!("token" in r.j.ai)&&r.j.ai.available===undefined);
 // --- statut
 r=await api("POST","/api/status",{ief:"Dakar-Plateau",period:"2026-2027 T1",action:"submit"},I2);ok("T25 un autre IEF ne peut pas soumettre (403)",r.s==403);
 await api("PUT","/api/data",{ief:"Dakar-Plateau",period:"2026-2027 T1",disc:0,values:{...V,"CI|Public|ev_f":25}},I1);
@@ -64,10 +64,10 @@ r=await api("PUT","/api/settings/colors",{value:{"Almadies":"#123456"}},A);ok("T
 r=await api("PUT","/api/settings/cfg",{value:{min:3,digit:true,maxFails:5}},A);ok("T41 politique mdp : minimum borné (400)",r.s==400);
 r=await api("PUT","/api/settings/saved",{value:[{name:"Plateau vs Almadies",ids:["Almadies","Dakar-Plateau"],disc:0}]},A);ok("T42 comparaison sauvegardée",r.s==200);
 r=await api("PUT","/api/settings/notes",{value:{"2026-2027 T1|ALL":"Synthèse rédigée"}},A);ok("T43 synthèse enregistrée",r.s==200);
-r=await api("PUT","/api/settings/ai",{value:{enabled:true,url:"javascript:alert(1)",token:"t",timeout:60}},A);ok("T44 URL IA non http(s) refusée",r.s==400);
-r=await api("PUT","/api/settings/ai",{value:{enabled:true,url:"https://ia.exemple.sn",token:"secret-token",timeout:60}},A);ok("T45 config IA enregistrée",r.s==200);
-r=await api("GET","/api/bootstrap",null,I1);ok("T46 le jeton IA n'est jamais envoyé aux IEF",!JSON.stringify(r.j).includes("secret-token")&&r.j.colors.Almadies=="#123456"&&r.j.notes["2026-2027 T1|ALL"]);
-r=await api("GET","/api/bootstrap",null,A);ok("T47 l'admin reçoit la config IA",r.j.ai.token=="secret-token");
+r=await api("PUT","/api/settings/ai",{value:{enabled:"oui"}},A);ok("T44 paramètre IA invalide refusé",r.s==400);
+r=await api("PUT","/api/settings/ai",{value:{enabled:true}},A);ok("T45 activation de l'IA enregistrée",r.s==200);
+r=await api("GET","/api/bootstrap",null,I1);ok("T46 l'IEF voit l'IA désactivée pour lui, couleurs et notes partagées",r.j.ai.enabled===false&&r.j.colors.Almadies=="#123456"&&r.j.notes["2026-2027 T1|ALL"]);
+r=await api("GET","/api/bootstrap",null,A);ok("T47 l'admin voit l'état de l'IA (activée, binding absent ici)",r.j.ai.enabled===true&&r.j.ai.available===false);
 // --- comptes
 r=await api("GET","/api/users",null,I1);ok("T48 liste des comptes interdite aux IEF",r.s==403);
 r=await api("POST","/api/users",{username:"x y",password:"Abcdef12",role:"admin"},A);ok("T49 identifiant invalide refusé",r.s==400);
@@ -106,7 +106,7 @@ r=await api("POST","/api/password",{current:"Ief1Dakar2026",password:"Nouveau202
 r=await api("GET","/api/me",null,I1);ok("T72 ancien cookie invalide après changement",r.s==401);
 // suppression
 r=await api("DELETE","/api/users/insp2",null,B).then(()=>api("DELETE","/api/users/ief4",null,B));ok("T73 suppression d'un compte IEF",r.s==200);
-r=await api("GET","/api/users",null,B);ok("T74 journal d'audit alimenté (>=15 lignes) et sans mot de passe",r.s==200&&r.j.log.length>=15&&!JSON.stringify(r.j.log).match(/Abcdef12|Insp2Dakar|Reset2026|secret-token/),r.j.log.length);
+r=await api("GET","/api/users",null,B);ok("T74 journal d'audit alimenté (>=15 lignes) et sans mot de passe",r.s==200&&r.j.log.length>=15&&!JSON.stringify(r.j.log).match(/Abcdef12|Insp2Dakar|Reset2026/),r.j.log.length);
 r=await api("GET","/api/inexistant",null,B);ok("T75 route inconnue → 404 JSON",r.s==404);
 const raw=await worker.fetch(new Request("https://synthese.test/index.html"),env);ok("T76 hors /api : fichiers statiques servis par ASSETS",(await raw.text())=="asset");
 r=await api("GET","/api/health");ok("T77 /api/health public",r.s==200&&r.j.ok);ok("T78 en-têtes de sécurité API",r.h.get("Cache-Control")=="no-store"&&r.h.get("X-Content-Type-Options")=="nosniff");

@@ -10,7 +10,10 @@ const KEY_RE = /^(CI|CP|CE1|CE2|CM1|CM2)\|(Public|Non public)\|(cl|ins_f|ins_g|e
 const PERIOD_RE = /^(\d{4})-(\d{4}) T[123]$/;
 const USER_RE = /^[A-Za-z0-9._@+-]{3,60}$/;
 const DEFAULT_CFG = { min: 8, digit: true, maxFails: 5 };
-const DEFAULT_AI = { enabled: false, url: "", token: "", timeout: 60 };
+const DEFAULT_AI = { enabled: false };
+const AI_DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const AI_PER_HOUR = 10;
+const AI_TOP_KEYS = new Set(["periode", "periode_precedente", "portee", "seuils", "global", "global_precedent", "disciplines", "niveaux", "croisement", "public", "non_public", "ief", "constats_automatiques"]);
 const SESSION_SECONDS = 8 * 3600;
 const PBKDF2_ITER = 100000; // maximum accepté par Cloudflare Workers
 const enc = new TextEncoder();
@@ -203,7 +206,7 @@ async function bootstrap(env, me) {
     ai: { ...DEFAULT_AI, enabled: false }, users: [], log: [],
   };
   if (me.role === "admin") {
-    out.ai = { ...DEFAULT_AI, ...(set.ai || {}) };
+    out.ai = { enabled: !!(set.ai && set.ai.enabled), available: !!env.AI, model: env.AI_MODEL || AI_DEFAULT_MODEL };
     out.users = (await env.DB.prepare("SELECT * FROM users ORDER BY id").all()).results.map(publicUser);
     out.log = (await env.DB.prepare("SELECT t, actor, msg FROM audit ORDER BY id DESC LIMIT 100").all()).results.map((r) => ({ t: r.t, by: r.actor, m: r.msg }));
   }
@@ -298,8 +301,8 @@ function validateSetting(key, v) {
       return o;
     }
     case "ai":
-      need(v && typeof v.enabled === "boolean" && typeof v.url === "string" && v.url.length <= 300 && (v.url === "" || /^https?:\/\//.test(v.url)) && typeof v.token === "string" && v.token.length <= 300, 400, "Paramètres IA invalides.");
-      return { enabled: v.enabled, url: v.url, token: v.token, timeout: Math.min(180, Math.max(10, parseInt(v.timeout, 10) || 60)) };
+      need(v && typeof v.enabled === "boolean", 400, "Paramètres IA invalides.");
+      return { enabled: v.enabled };
     default:
       throw new HttpError(404, "Paramètre inconnu.");
   }
@@ -427,6 +430,74 @@ async function ensureAdmin(env) {
   adminChecked = true;
 }
 
+// ---------- synthèse rédigée par IA (Cloudflare Workers AI, binding « AI ») ----------
+function checkAiPayload(p) {
+  need(p && typeof p === "object" && !Array.isArray(p), 400, "Données invalides.");
+  for (const k of Object.keys(p)) need(AI_TOP_KEYS.has(k), 400, "Champ non autorisé : " + k.slice(0, 30));
+  need(typeof p.periode === "string" && PERIOD_RE.test(p.periode), 400, "Période invalide.");
+  need(typeof p.portee === "string" && p.portee.length > 0 && p.portee.length <= 120, 400, "Portée invalide.");
+  need(p.global && typeof p.global === "object", 400, "Données globales manquantes.");
+  const walk = (x, d) => {
+    need(d < 7, 400, "Données trop imbriquées.");
+    if (typeof x === "string") need(x.length <= 400, 400, "Texte trop long.");
+    else if (Array.isArray(x)) { need(x.length <= 80, 400, "Liste trop longue."); x.forEach((y) => walk(y, d + 1)); }
+    else if (x && typeof x === "object") Object.values(x).forEach((y) => walk(y, d + 1));
+  };
+  walk(p, 0);
+}
+const AI_SYSTEM = "Tu es inspecteur pédagogique à l'Inspection d'Académie de Dakar (Sénégal). Tu rédiges, en français administratif clair et sobre, la synthèse des résultats des évaluations standardisées de l'enseignement élémentaire (niveaux CI, CP, CE1, CE2, CM1, CM2 ; disciplines LC = Langue et communication, MATHS = Mathématiques, IST = Initiation scientifique et technologique). Un élève est compté comme réussite s'il obtient 5/10 ou plus. "
+  + "Règles strictes : utilise uniquement les chiffres du JSON fourni ; n'invente aucune donnée, aucune cause, aucun nom de personne ; recopie les pourcentages tels que fournis ; si une donnée est absente (null), ne la commente pas ; n'utilise aucun markdown, aucun tableau, aucun symbole de mise en forme. "
+  + "Structure : quatre parties dont les titres sont en majuscules (CONSTATS GÉNÉRAUX, POINTS FORTS, POINTS DE VIGILANCE, RECOMMANDATIONS), 300 mots au maximum.";
+function aiText(out) {
+  const t = out && (out.response ?? (out.result && out.result.response) ?? (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content));
+  return typeof t === "string" ? t : "";
+}
+function aiWarnings(text, payload) {
+  const nums = [];
+  JSON.stringify(payload).replace(/-?\d+(?:\.\d+)?/g, (m) => { nums.push(parseFloat(m)); return m; });
+  const out = [], seen = new Set();
+  for (const m of text.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)) {
+    const v = parseFloat(m[1].replace(",", "."));
+    if (seen.has(v)) continue;
+    seen.add(v);
+    if (!nums.some((n) => Math.abs(n - v) < 0.06 || (Number.isInteger(v) && Math.round(n) === v))) out.push(`Le pourcentage ${m[1]} % ne figure pas dans les données transmises : vérifiez-le.`);
+  }
+  return out;
+}
+async function aiSynthese(env, me, req) {
+  requireAdmin(me);
+  const cfg = await getSetting(env, "ai", {});
+  need(cfg.enabled, 409, "La génération par IA est désactivée (Administration → Connexion IA).");
+  need(env.AI, 503, "Service d'IA non configuré sur le serveur (binding AI manquant).");
+  const since = new Date(Date.now() - 3600000).toISOString();
+  const c = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit WHERE actor = ? AND msg LIKE 'Synthèse IA%' AND t > ?").bind(me.username, since).first();
+  need(c.n < AI_PER_HOUR, 429, `Limite atteinte : ${AI_PER_HOUR} générations par heure.`);
+  const raw = await req.text();
+  need(raw.length <= 40000, 413, "Données trop volumineuses.");
+  let p;
+  try { p = JSON.parse(raw); } catch { throw new HttpError(400, "Corps de requête JSON invalide."); }
+  checkAiPayload(p);
+  const model = env.AI_MODEL || AI_DEFAULT_MODEL;
+  let out;
+  try {
+    out = await env.AI.run(model, {
+      messages: [
+        { role: "system", content: AI_SYSTEM },
+        { role: "user", content: `Rédige la synthèse pour : ${p.portee} – période ${p.periode}.\nDonnées (JSON) :\n${JSON.stringify(p)}` },
+      ],
+      max_tokens: 900,
+      temperature: 0.2,
+    });
+  } catch (e) {
+    console.error("Workers AI", e && e.message || e);
+    throw new HttpError(502, "Le service d'IA n'a pas répondu. Réessayez dans un instant.");
+  }
+  const texte = aiText(out).replace(/\*\*/g, "").replace(/^#+\s*/gm, "").trim().slice(0, 6000);
+  need(texte.length >= 40, 502, "Le service d'IA a renvoyé une réponse vide. Réessayez.");
+  await audit(env, me.username, "Synthèse IA générée : " + p.portee);
+  return json({ texte, modele: model, avertissements: aiWarnings(texte, p) });
+}
+
 // ---------- routeur ----------
 async function route(req, env, url) {
   const path = url.pathname, m = req.method;
@@ -451,6 +522,8 @@ async function route(req, env, url) {
   if (path === "/api/data" && m === "PUT") return putData(env, me, req);
   if (path === "/api/status" && m === "POST") return postStatus(env, me, req);
   if (path === "/api/years" && m === "POST") return postYear(env, me, req);
+  if (path === "/api/ai/synthese" && m === "POST") return aiSynthese(env, me, req);
+  if (path === "/api/ai/health" && m === "GET") { requireAdmin(me); return json({ ok: true, configuree: !!env.AI, modele: env.AI_MODEL || AI_DEFAULT_MODEL }); }
 
   let r;
   if ((r = /^\/api\/settings\/([a-z]+)$/.exec(path)) && m === "PUT") {
