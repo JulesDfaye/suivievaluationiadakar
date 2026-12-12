@@ -1,0 +1,20 @@
+{
+  "name": "synthese-ia-dakar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plateforme de synth\u00e8se des \u00e9valuations des IEF \u2013 IA Dakar (Cloudflare Workers + D1)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create synthese-ia-dakar",
+    "db:migrate:local": "wrangler d1 migrations apply synthese-ia-dakar --local",
+    "db:migrate:remote": "wrangler d1 migrations apply synthese-ia-dakar --remote",
+    "secret:session": "wrangler secret put SESSION_SECRET",
+    "secret:setup": "wrangler secret put SETUP_TOKEN",
+    "test": "python3 tests/bridge.py & sleep 1 && node tests/api.test.mjs; kill %1"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "type": "module"
+}
