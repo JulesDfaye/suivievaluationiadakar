@@ -3,21 +3,19 @@
   "name": "suivievaluationiadakar",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": []
+  "compatibility_flags": [],
 
   // Assets statiques (binding ASSETS)
-  "assets" 
-{
+  "assets": {
     "binding": "ASSETS",
     "directory": "./public"
-    // "not_found_handling": "single-page-application"
   },
 
-  // workers.dev + URLs de preview (activés en production)
+  // workers.dev + URLs de preview
   "workers_dev": true,
   "preview_urls": true,
 
-  // Observabilité : logs activés, traces désactivées (état actuel)
+  // Observabilité
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -32,13 +30,12 @@
     }
   },
 
-  // Base D1 — ID vérifié
+  // Base D1
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "synthese-ia-dakar-db",
       "database_id": "a3e72f62-42b5-41bd-be39-dd6b58efb67c"
-      // "migrations_dir": "migrations"
     }
   ],
 
@@ -47,7 +44,7 @@
     "binding": "AI"
   },
 
-  // Variables non sensibles uniquement
+  // Variables non sensibles
   "vars": {
     "ADMIN_EMAIL": "sdftechnologie@gmail.com"
   }
