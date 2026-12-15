@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "suivievaluationiadakar",
-  "main": "src/worker.js",
+ "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [],
 
