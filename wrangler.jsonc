@@ -6,16 +6,7 @@
   "compatibility_flags": [],
 
   // Assets statiques (binding ASSETS)
-<<<<<<< HEAD
-<<<<<<< HEAD
-  "assets" 
-  {
-=======
-  "assets" {
->>>>>>> 3d43378e3c1e200f6d53b704f6c8dbc2864db58a
-=======
   "assets": {
->>>>>>> 644eba1631cd6742bd4bf324ad2fb8a28c5ef03e
     "binding": "ASSETS",
     "directory": "./public"
   },
