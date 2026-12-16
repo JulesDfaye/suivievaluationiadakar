@@ -6,9 +6,10 @@
   "compatibility_flags": []
 
   // Assets statiques (binding ASSETS)
-  "assets" {
+   "assets": {
     "binding": "ASSETS",
     "directory": "./public"
+  
   },
 
   // workers.dev + URLs de preview
