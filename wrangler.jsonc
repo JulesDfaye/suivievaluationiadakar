@@ -3,13 +3,12 @@
   "name": "suivievaluationiadakar",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": []
+  "compatibility_flags": [],
 
   // Assets statiques (binding ASSETS)
-   "assets": {
+  "assets": {
     "binding": "ASSETS",
     "directory": "./public"
-  
   },
 
   // workers.dev + URLs de preview
